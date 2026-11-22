@@ -1,7 +1,7 @@
 name: hallucination-bot
 on:
   schedule:
-    - cron: "0 */3 * * *"   # каждые 3 часа (10800 секунд)
+    - cron: "10 */3 * * *"   # каждые 3 часа (10800 секунд)
   workflow_dispatch:        # кнопка ручного запуска
 permissions:
   contents: write
