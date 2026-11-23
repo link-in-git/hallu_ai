@@ -27,7 +27,7 @@ GEMINI_MODELS = [
     "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash",
 ]
 
-INTERVAL_SECONDS = int(os.getenv("INTERVAL_SECONDS", "10800"))  # 10800 с = 3 часа
+INTERVAL_SECONDS = int(os.getenv("INTERVAL_SECONDS", "14400"))  # 4 часа
 MIN_TEXT_LEN = 800
 # =========================================================================
 
