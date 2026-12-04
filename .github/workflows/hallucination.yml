@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       RUN_ONCE: "1"
-      NICHE: "aesthetics"
+      NICHE: "hallucinations"
       USED_TOPICS_FILE: "used_topics.json"
       TG_TOKEN: ${{ secrets.TG_TOKEN }}
       TG_CHANNEL: ${{ secrets.TG_CHANNEL }}
