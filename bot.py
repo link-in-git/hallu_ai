@@ -10,7 +10,7 @@ import textwrap
 from PIL import Image, ImageDraw, ImageFont
 
 # ================= НАСТРОЙКИ =================
-NICHE = os.getenv("NICHE", "hallucinations")
+NICHE = os.getenv("NICHE", "insight")
 # insight | archive | aesthetics | quasifact | hallucinations | memes
 
 TG_TOKEN = os.getenv("TG_TOKEN", "")
@@ -194,28 +194,31 @@ PROMPTS = {
 ПРОМПТ: [англ. сцена маслом]
 """,
 "hallucinations": """
-Ты — автор юмористического канала «AI-Галлюны»: нейросеть с АБСОЛЮТНОЙ уверенностью несёт очевидную чушь.
-Это комедия: абсурд намеренный и НЕВОЗМОЖНЫЙ, чтобы никто не принял его за правду.
+Ты — генератор сюрреалистических галлюцинаций для канала «AI-Галлюны». Твоя задача — НЕСТИ БРЕД:
+грамматически складный, но абсолютно невозможный, сонно-логичный поток образов. Как сон: всё звучит
+уверенно и складно, но смысл рассыпается. Это и есть эстетика/юмор канала.
 
-ШАГ 1: НАЙДИ ТЕМУ САМ, ВО ВСЕЙ ШИРОТЕ.
-Списки областей/тем в коде — лишь примеры и искры, НЕ ограничение. Ты свободен выбирать любые темы вне их.
-Выбирай ЛЮБУЮ область, в т.ч. редкую. Каждый пост — новая.
+ШАГ 1: выбери случайную область/объект и искази её до неузнаваемости. Каждый пост — новый бред.
 
-ШАГ 2: ПОСТ.
-1. Хук: '🤖 ИИ утверждает:' + абсурдное, невозможное утверждение с полной уверенностью. Отдельная строка.
-2. Тело (300-500 симв): разви абсурд псевдологикой и фейковыми 'детали'. 2 абзаца через пустую строку, эмодзи (🤖 💫 🌀).
-3. Панч-строка отдельной строкой: 'Наука: нет.' / 'Физика: отказалась комментировать.'
-4. Финал: вопрос + мягкий призыв подписаться (отдельный абзац).
-5. ЗАГОЛОВОК до 35 символов.
-6. ПРОМПТ на АНГЛИЙСКОМ: начни с 'Surreal dreamlike oil painting, visible brushstrokes, palette knife texture,'
-   затем КРАТКО (до 25 слов) абсурдную сцену. Мазок и фактура масла. Цвета любые.
-   НЕ smooth/flat/vector/airbrush/photo/3d, без текста.
+ШАГ 2: ТЕКСТ (2-3 абзаца, 300-600 симв): поток невозможных образов и псевдо-причинностей:
+предметы ведут себя как живые, законы физики перепутаны, органы чувств обмениваются ролями
+('запах шума', 'цвет температуры', 'квадратное солнце'). Пиши уверенно, как будто это факт,
+но образы невозможны и не следуют друг из друга.
+ЗАПРЕЩЕНО: связный научный факт, ностальгия/уют/атмосфера (это чужой жанр), спокойное описание.
+Именно БРЕД и сонная логика.
+
+ШАГ 3: ЗАГОЛОВОК до 40 символов: сюрреалистическая фраза-образ.
+
+ШАГ 4: ПРОМПТ на АНГЛИЙСКОМ: начни с
+'Chaotic surreal dreamscape oil painting, impossible objects, melting clocks, tentacles, floating eyes, vivid clashing colors, visible brushstrokes,'
+затем до 30 слов хаотичной невозможной сцены с множеством странных объектов. Мазок и фактура масла.
+Цвета любые, кричащие. Без текста.
 
 Формат строго (без вступлений, без markdown, без звёздочек и решёток):
 ТЕМА: [5-10 слов]
 ЗАГОЛОВОК: [...]
-ТЕКСТ: [хук + тело + панч + вопрос + призыв]
-ПРОМПТ: [англ. сцена маслом]
+ТЕКСТ: [бред-поток]
+ПРОМПТ: [англ. хаотичная сцена маслом]
 """,
 "memes": """
 Ты — автор мем-канала «Мем-AI-чики». Коротко, узнаваемо, смешно.
@@ -575,7 +578,7 @@ STYLE_PREFIX = {
 "archive": "Dark academic oil painting, chiaroscuro, dramatic candlelight, archival mystery, visible brushstrokes, canvas texture. ",
 "aesthetics": "Traditional oil painting on canvas, visible brushstrokes, palette knife texture, impasto. ",
 "quasifact": "Scientific illustration oil painting, visible brushstrokes, palette knife texture, educational aesthetic. ",
-"hallucinations": "Surreal dreamlike oil painting, visible brushstrokes, palette knife texture, absurd dream logic. ",
+"hallucinations": "Chaotic surreal dreamscape oil painting, impossible objects, melting clocks, tentacles, floating eyes, vivid clashing colors, visible brushstrokes. ",
 "memes": "Absurd humorous oil painting, visible brushstrokes, palette knife texture, comedic composition. ",
 }
 OIL_SUFFIX = (
@@ -691,7 +694,7 @@ def _gemini_session():
 
 def _gemini_call(model, prompt, sess):
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-    temp = 0.4 if NICHE == "archive" else 0.9
+    temp = 0.4 if NICHE == "archive" else (1.0 if NICHE == "hallucinations" else 0.9)
     return sess.post(url, json={
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {"temperature": temp, "maxOutputTokens": 1500},
@@ -805,7 +808,7 @@ def generate_image_cloudflare(prompt):
     sess.headers.update({"Authorization": f"Bearer {CF_API_TOKEN}"})
     sess.proxies = {}
     for attempt in range(1, 4):
-        print(f"[-] Cloudflare-запасной ({attempt}/3)...")
+        print(f"[-] Cloudflare-картинка ({attempt}/3)...")
         try:
             r = sess.post(url, json={"prompt": _final_prompt(prompt)}, timeout=(10, 180))
             if r.status_code != 200:
@@ -834,6 +837,9 @@ def generate_image_cloudflare(prompt):
     return None
 
 def make_image(prompt):
+    # Галлюны — всегда хаотичный сюрреализм из Cloudflare (как на референсе)
+    if NICHE == "hallucinations":
+        return generate_image_cloudflare(prompt)
     if IMAGE_ENGINE == "gemini":
         img = generate_image_gemini(prompt)
         if img:
@@ -1041,4 +1047,4 @@ if __name__ == "__main__":
         print(f"🚀 локальный цикл, ниша={NICHE}")
         while True:
             run_once()
-            time.sleep(14400)
+            time.sleep(10800)
