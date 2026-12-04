@@ -1,30 +1,41 @@
 name: hallucination-bot
 on:
   schedule:
-    - cron: "10 */4 * * *"   # каждые 4 часа
-  workflow_dispatch:        # кнопка ручного запуска
+    - cron: "30 */4 * * *"
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
-  run:
+  post:
     runs-on: ubuntu-latest
+    env:
+      RUN_ONCE: "1"
+      NICHE: "aesthetics"
+      USED_TOPICS_FILE: "used_topics.json"
+      TG_TOKEN: ${{ secrets.TG_TOKEN }}
+      TG_CHANNEL: ${{ secrets.TG_CHANNEL }}
+      TG_CHANNEL_URL: ${{ secrets.TG_CHANNEL_URL }}   # ← ДОБАВИТЬ
+      VK_TOKEN: ${{ secrets.VK_TOKEN }}
+      VK_GROUP_TOKEN: ${{ secrets.VK_GROUP_TOKEN }}
+      VK_GROUP_ID: ${{ secrets.VK_GROUP_ID }}
+      VK_GROUP_URL: ${{ secrets.VK_GROUP_URL }}       # ← ДОБАВИТЬ
+      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_PROXY: ""
+      IMAGE_ENGINE: "gemini"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - name: Install deps
-        run: pip install requests pillow
-      - name: Run bot (one post)
+        with: { python-version: "3.11" }
+      - run: sudo apt-get update && sudo apt-get install -y fonts-dejavu fonts-liberation
+      - run: pip install requests pillow
+      - run: python bot.py
+      - name: Save history
+        run: |
+          git config --global user.email "bot@local"
+          git config --global user.name "bot"
+          git add used_topics.json || true
+          git diff --quiet && git diff --staged --quiet || (git commit -m "history" && git push)
         env:
-          TG_TOKEN: ${{ secrets.TG_TOKEN }}
-          TG_CHANNEL: ${{ secrets.TG_CHANNEL }}
-          VK_TOKEN: ${{ secrets.VK_TOKEN }}
-          VK_GROUP_TOKEN: ${{ secrets.VK_GROUP_TOKEN }}
-          VK_GROUP_ID: ${{ secrets.VK_GROUP_ID }}
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_PROXY: ""
-          RUN_ONCE: "1"
-        run: python bot.py
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
