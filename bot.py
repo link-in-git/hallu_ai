@@ -29,9 +29,11 @@ GEMINI_IMAGE_MODEL = os.getenv("GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image")
 USED_TOPICS_FILE = os.getenv("USED_TOPICS_FILE", "used_topics.json")
 MAX_USED_TOPICS = 1000
 
-GARBLE_RE = re.compile(r"[̀-ͯᴀ-퟿​-‏﻿­⁠]")
-LINE_SEPS = (" ", " ", "", "")
-HYPHEN_VARIANTS = ("‐", "‑", "‒", "–", "—", "―", "﹘", "﹣", "－", "­")
+# ИСПРАВЛЕНО: используем escape-последовательности для невидимых символов
+GARBLE_RE = re.compile(r"[\u0300-\u036f\u1d00-\ud7ff\u200b-\u200f\ufeff\u00ad\u2060]")
+LINE_SEPS = ("\u2028", "\u2029", "\u000b", "\u000c")
+HYPHEN_VARIANTS = ("\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2015",
+                   "\ufe58", "\ufe63", "\uff0d", "\u00ad")
 
 SPARKS = [
     "быт и дом", "наука и лаборатории", "история и даты", "космос", "животные",
@@ -145,6 +147,7 @@ def format_post(text):
     for h in HYPHEN_VARIANTS:
         if h:
             text = text.replace(h, "-")
+    # Сшиваем дефисные разрывы
     text = re.sub(r"([а-яёa-z,;:])-\s*\n+\s*([а-яёa-z])", r"\1-\2", text, flags=re.I)
     text = re.sub(r"([а-яёa-z,;:])\s*\n+\s*-([а-яёa-z])", r"\1-\2", text, flags=re.I)
     paras = re.split(r"\n\s*\n", text)
@@ -158,17 +161,22 @@ def format_post(text):
         else:
             out.append(p)
     text = "\n\n".join(out)
-    text = re.sub(r"(?<=[а-яёa-z])-(?=[а-яёa-z])", "‑", text, flags=re.I)
+    
+    # ИСПРАВЛЕНО: используем \u2011 для неразрывного дефиса
+    text = re.sub(r"(?<=[а-яёa-z])-(?=[а-яёa-z])", "\u2011", text, flags=re.I)
+    
     lines = [ln.strip() for ln in text.split("\n") if ln.strip()]
     text = "\n\n".join(lines)
-    text = re.sub(r"([а-яёa-z,;:])\s*\n+\s*-(?=[а-яёa-z])", "\\1‑", text, flags=re.I)
+    
+    # ИСПРАВЛЕНО: \u2011 вместо литерала, безопасная строка замены
+    text = re.sub(r"([а-яёa-z,;:])\s*\n+\s*-(?=[а-яёa-z])", "\\1\u2011", text, flags=re.I)
     return text
 
 def final_text(t):
-    t = (t or "").replace(" ", "\n").replace(" ", "\n")
+    t = (t or "").replace("\u2028", "\n").replace("\u2029", "\n")
     t = re.sub(r"([а-яёa-z,;:])\s*\n+\s*-\s*([а-яёa-z])", r"\1-\2", t, flags=re.I)
     t = re.sub(r"([а-яёa-z,;:])-\s*\n+\s*([а-яёa-z])", r"\1-\2", t, flags=re.I)
-    t = re.sub(r"(?<=[а-яёa-z])-(?=[а-яёa-z])", "‑", t, flags=re.I)
+    t = re.sub(r"(?<=[а-яёa-z])-(?=[а-яёa-z])", "\u2011", t, flags=re.I)
     return t
 
 
