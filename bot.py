@@ -34,13 +34,15 @@ GEMINI_IMAGE_MODEL = os.getenv("GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image")
 
 USED_TOPICS_FILE = os.getenv("USED_TOPICS_FILE", "used_topics.json")
 MAX_USED_TOPICS = 1000
-SUBJECT_WINDOW = 20          # subject уникален только в окне последних 20 постов
-DEDUP_WINDOW = 60            # fp/схожесть по последним 60
+SUBJECT_WINDOW = 20
+DEDUP_WINDOW = 60
 
-GARBLE_RE = re.compile(r"[̀-ͯ-퟿​-﻿­⁠]")
+GARBLE_RE = re.compile(r"[̀-ͯᴀ-퟿​-‏﻿­⁠]")
 LINE_SEPS = (" ", " ", "", "")
 HYPHEN_VARIANTS = ("‐", "‑", "‒", "–", "—", "―", "﹘", "﹣", "－", "­")
-EMOJI_CHARS = r"\U0001F000-\U0001FAFF☀-➿⬀-"
+
+# ВАЖНО: ТОЛЬКО escape-диапазоны. Никаких литеральных эмодзи и висячих дефисов!
+EMOJI_CHARS = r"\U0001F000-\U0001FAFF☀-➿⬀-⯿"
 
 SPARKS = [
     "быт и дом", "наука и лаборатории", "история и даты", "космос", "животные",
@@ -390,7 +392,7 @@ def variety_block():
 
 
 # =====================================================
-# 2. GEMINI (ТЕКСТ) — backoff на 429
+# 2. GEMINI (ТЕКСТ) — backoff на 429 + внешний повтор
 # =====================================================
 def _extract(response, marker, next_markers, clean=True):
     i = response.find(marker)
@@ -425,22 +427,25 @@ def _gemini_call(model, prompt, sess):
     return r
 
 
-def _ask_once(prompt):
-    sess = _gemini_session()
+def _sweep(prompt, sess):
+    all_429 = True
     for model in GEMINI_MODELS:
         for attempt in range(1, 3):
             try:
                 r = _gemini_call(model, prompt, sess)
             except requests.exceptions.Timeout:
                 print(f"    ⚠️ {model}: таймаут, след. модель...")
+                all_429 = False
                 break
             if r.status_code == 404:
+                all_429 = False
                 break
             if r.status_code == 429:
                 wait = 15 + attempt * 10
                 print(f"    ⚠️ {model}: 429, жду {wait}с (попытка {attempt}/2)...")
                 time.sleep(wait)
                 continue
+            all_429 = False
             if r.status_code == 503:
                 time.sleep(8)
                 continue
@@ -457,9 +462,21 @@ def _ask_once(prompt):
             parts = cand.get("content", {}).get("parts", [])
             text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
             if text:
-                return text
+                return text, False
             break
-    return ""
+    return "", all_429
+
+
+def _ask_once(prompt):
+    sess = _gemini_session()
+    text, all_429 = _sweep(prompt, sess)
+    if text:
+        return text
+    if all_429:
+        print("    ⚠️ Все модели в лимите — пауза 60с и второй проход...")
+        time.sleep(60)
+        text, _ = _sweep(prompt, sess)
+    return text
 
 
 def _is_complete_text(text):
